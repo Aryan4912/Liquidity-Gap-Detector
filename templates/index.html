@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquidity Gap Detector</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #ffffff;
+            padding: 20px;
+        }
+        .card {
+            background-color: #16213e;
+            border: 1px solid #0f3460;
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background-color: #0f3460;
+            border-bottom: 1px solid #0f3460;
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+        }
+        .alert-success {
+            background-color: rgba(16, 185, 129, 0.2);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: #10b981;
+        }
+        .alert-danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+        }
+        .model-card {
+            padding: 15px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.1);
+            margin: 5px 0;
+        }
+        .model-card.active {
+            background: rgba(59, 130, 246, 0.3);
+            border: 1px solid #3b82f6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-center mb-4">🔍 Liquidity Gap Detector</h1>
+        
+        <div class="row">
+            <!-- Left Column -->
+            <div class="col-md-8">
+                <!-- Detection Result -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Detection Result</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="detectionAlert" class="alert alert-success">
+                            <h4 id="resultText">Ready to detect</h4>
+                            <p id="resultDetails">Click "Detect Now" to start</p>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="text-center p-3 bg-dark rounded mb-3">
+                                    <h6>AI Probability</h6>
+                                    <h2 id="aiProbability">0.00%</h2>
+                                    <div class="progress">
+                                        <div id="probabilityBar" class="progress-bar" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="text-center p-3 bg-dark rounded mb-3">
+                                    <h6>Selected Model</h6>
+                                    <h3 id="selectedModel">-</h3>
+                                    <small id="marketRegime">Market Regime</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Controls -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Controls</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-2">
+                                <button class="btn btn-primary w-100" onclick="detectNow()">
+                                    Detect Now
+                                </button>
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <button class="btn btn-outline-warning w-100" onclick="compareModels()">
+                                    Compare Models
+                                </button>
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <button class="btn btn-outline-info w-100" onclick="startAutoDetect()">
+                                    Auto Detect (2s)
+                                </button>
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <button class="btn btn-outline-danger w-100" onclick="stopAutoDetect()">
+                                    Stop Auto
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Recent Detections -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Recent Detections</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="recentDetections">
+                            <p class="text-muted">No detections yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Column -->
+            <div class="col-md-4">
+                <!-- Model Comparison -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Model Comparison</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="modelComparison">
+                            <div class="model-card">
+                                <strong>RNN</strong>: <span id="rnnResult">-</span>
+                            </div>
+                            <div class="model-card">
+                                <strong>LSTM</strong>: <span id="lstmResult">-</span>
+                            </div>
+                            <div class="model-card">
+                                <strong>Hybrid</strong>: <span id="hybridResult">-</span>
+                            </div>
+                            <div class="model-card">
+                                <strong>TCN</strong>: <span id="tcnResult">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Rule-Based Analysis -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Rule-Based Analysis</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <strong>Spread Z-Score:</strong> <span id="spreadZ">0.00</span>
+                            <div class="progress mt-1">
+                                <div id="spreadZBar" class="progress-bar bg-warning" style="width: 0%"></div>
+                            </div>
+                            <small class="text-muted">Threshold: >3.5</small>
+                        </div>
+                        <div class="mb-3">
+                            <strong>Depth Z-Score:</strong> <span id="depthZ">0.00</span>
+                            <div class="progress mt-1">
+                                <div id="depthZBar" class="progress-bar bg-info" style="width: 0%"></div>
+                            </div>
+                            <small class="text-muted">Threshold: <-2.5</small>
+                        </div>
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="text-center p-2 bg-dark rounded">
+                                    <small>Spread Spike</small>
+                                    <div><strong id="spreadSpike">NO</strong></div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center p-2 bg-dark rounded">
+                                    <small>Depth Collapse</small>
+                                    <div><strong id="depthCollapse">NO</strong></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- System Info -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>System Info</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Total Detections:</strong> <span id="totalDetections">0</span></p>
+                        <p><strong>Gaps Found:</strong> <span id="gapsFound" class="text-danger">0</span></p>
+                        <p><strong>Buffer Size:</strong> <span id="bufferSize">0/15</span></p>
+                        <p><strong>Last Update:</strong> <span id="lastUpdate">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let autoDetectInterval = null;
+        
+        async function detectNow() {
+            try {
+                const response = await fetch('/detect', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateUI(data);
+                    updateRecentDetection(data);
+                    updateStatus();
+                } else {
+                    showError(data.error || 'Detection failed');
+                }
+            } catch (error) {
+                showError('Connection error: ' + error.message);
+            }
+        }
+        
+        async function compareModels() {
+            try {
+                const response = await fetch('/compare');
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateModelComparison(data);
+                }
+            } catch (error) {
+                console.error('Comparison error:', error);
+            }
+        }
+        
+        function updateUI(data) {
+            const time = new Date().toLocaleTimeString();
+            
+            // Update detection result
+            const resultElement = document.getElementById('resultText');
+            const detailsElement = document.getElementById('resultDetails');
+            const alertElement = document.getElementById('detectionAlert');
+            
+            if (data.decision === 'GAP') {
+                resultElement.textContent = '⚠️ LIQUIDITY GAP DETECTED!';
+                detailsElement.textContent = `Confidence: ${data.confidence}`;
+                alertElement.className = 'alert alert-danger';
+            } else {
+                resultElement.textContent = '✓ NO GAP DETECTED';
+                detailsElement.textContent = 'Normal market conditions';
+                alertElement.className = 'alert alert-success';
+            }
+            
+            // Update AI probability
+            const aiProb = (data.ai_probability * 100).toFixed(2);
+            document.getElementById('aiProbability').textContent = aiProb + '%';
+            
+            // Update probability bar
+            const probBar = document.getElementById('probabilityBar');
+            probBar.style.width = Math.min(aiProb, 100) + '%';
+            probBar.className = data.ai_probability > 0.9976 ? 'progress-bar bg-danger' : 'progress-bar bg-success';
+            
+            // Update model info
+            document.getElementById('selectedModel').textContent = data.model_used.toUpperCase();
+            document.getElementById('marketRegime').textContent = data.market_regime;
+            
+            // Update rule-based analysis
+            const ruleBased = data.rule_based || {};
+            document.getElementById('spreadZ').textContent = ruleBased.spread_z?.toFixed(2) || '0.00';
+            document.getElementById('depthZ').textContent = ruleBased.depth_z?.toFixed(2) || '0.00';
+            
+            // Update Z-score bars
+            const spreadZPercent = Math.min(Math.abs(ruleBased.spread_z || 0) / 5 * 100, 100);
+            const depthZPercent = Math.min(Math.abs(ruleBased.depth_z || 0) / 2.5 * 100, 100);
+            document.getElementById('spreadZBar').style.width = spreadZPercent + '%';
+            document.getElementById('depthZBar').style.width = depthZPercent + '%';
+            
+            // Update rule indicators
+            const spreadSpike = ruleBased.spread_z > 3.5;
+            const depthCollapse = ruleBased.depth_z < -2.5;
+            document.getElementById('spreadSpike').textContent = spreadSpike ? 'YES' : 'NO';
+            document.getElementById('spreadSpike').className = spreadSpike ? 'text-warning' : 'text-success';
+            document.getElementById('depthCollapse').textContent = depthCollapse ? 'YES' : 'NO';
+            document.getElementById('depthCollapse').className = depthCollapse ? 'text-warning' : 'text-success';
+            
+            // Update last update time
+            document.getElementById('lastUpdate').textContent = time;
+        }
+        
+        function updateModelComparison(data) {
+            const comparisons = data.comparisons || {};
+            
+            // Update each model result
+            const modelIds = ['rnn', 'lstm', 'hybrid', 'tcn'];
+            modelIds.forEach(modelId => {
+                const result = comparisons[modelId];
+                const element = document.getElementById(modelId + 'Result');
+                const card = element.closest('.model-card');
+                
+                if (result && !result.error) {
+                    const prob = (result.probability * 100).toFixed(1);
+                    element.textContent = `${prob}% (${result.decision})`;
+                    
+                    // Highlight active decision
+                    if (result.decision === 'GAP') {
+                        element.className = 'text-danger';
+                    } else {
+                        element.className = 'text-success';
+                    }
+                    
+                    // Highlight card if this model would be selected
+                    if (result.decision === 'GAP') {
+                        card.classList.add('active');
+                    } else {
+                        card.classList.remove('active');
+                    }
+                } else {
+                    element.textContent = result?.error || 'Error';
+                    element.className = 'text-muted';
+                    card.classList.remove('active');
+                }
+            });
+        }
+        
+        function updateRecentDetection(data) {
+            const recentDiv = document.getElementById('recentDetections');
+            const time = new Date().toLocaleTimeString();
+            
+            const detectionItem = document.createElement('div');
+            detectionItem.className = 'mb-2 p-2 bg-dark rounded';
+            detectionItem.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>${time}</strong>
+                    <span class="badge ${data.decision === 'GAP' ? 'bg-danger' : 'bg-success'}">
+                        ${data.decision}
+                    </span>
+                </div>
+                <small>Model: ${data.model_used} | AI: ${(data.ai_probability * 100).toFixed(1)}%</small>
+            `;
+            
+            // Add to top
+            if (recentDiv.children[0]?.tagName === 'P') {
+                recentDiv.removeChild(recentDiv.children[0]);
+            }
+            recentDiv.insertBefore(detectionItem, recentDiv.firstChild);
+            
+            // Keep only 5 items
+            if (recentDiv.children.length > 5) {
+                recentDiv.removeChild(recentDiv.lastChild);
+            }
+        }
+        
+        async function updateStatus() {
+            try {
+                const response = await fetch('/status');
+                const data = await response.json();
+                
+                if (data.status === 'running') {
+                    document.getElementById('totalDetections').textContent = data.total_detections || 0;
+                    document.getElementById('gapsFound').textContent = data.gaps_detected || 0;
+                    document.getElementById('bufferSize').textContent = `${data.buffer_size || 0}/15`;
+                }
+            } catch (error) {
+                console.error('Status update error:', error);
+            }
+        }
+        
+        function startAutoDetect() {
+            if (autoDetectInterval) {
+                clearInterval(autoDetectInterval);
+            }
+            autoDetectInterval = setInterval(detectNow, 2000);
+            console.log('Auto detection started (every 2s)');
+        }
+        
+        function stopAutoDetect() {
+            if (autoDetectInterval) {
+                clearInterval(autoDetectInterval);
+                autoDetectInterval = null;
+                console.log('Auto detection stopped');
+            }
+        }
+        
+        function showError(message) {
+            const alertElement = document.getElementById('detectionAlert');
+            alertElement.className = 'alert alert-danger';
+            document.getElementById('resultText').textContent = 'Error';
+            document.getElementById('resultDetails').textContent = message;
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateStatus();
+            // Test connection
+            fetch('/status').catch(() => {
+                showError('Cannot connect to server. Make sure the Python app is running.');
+            });
+        });
+    </script>
+</body>
+</html>
